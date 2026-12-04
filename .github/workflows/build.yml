@@ -136,6 +136,20 @@ jobs:
             | jq -r '.[] | "- \(.message | first) (@\(.username))"' >> "$GITHUB_ENV"
           echo "EOF" >> "$GITHUB_ENV"
 
+      - name: Build arm64 only
+        run: |
+          # Only the arm64-v8a APK is published, but the source's ABI split
+          # config builds four ABIs plus a universal APK. Trim it to one split
+          # so :app:packageRelease does a single packaging pass.
+          F=plugins/android/android-build-types.gradle
+          sed -i 's|include "arm64-v8a", "armeabi-v7a", "x86", "x86_64"|include "arm64-v8a"|' "$F"
+          sed -i 's|universalApk releaseAbiSplitsEnabled|universalApk false|' "$F"
+          grep -q 'include "arm64-v8a"$' "$F" || {
+            echo "ABI split config changed upstream - recheck this step"
+            exit 1
+          }
+          sed -n '/splits {/,/^    }/p' "$F"
+
       - name: Generate Native Android Project
         run: |
           pnpm exec expo prebuild \
