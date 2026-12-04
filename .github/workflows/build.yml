@@ -143,6 +143,18 @@ jobs:
             --clean \
             --no-install
 
+      - name: Tune Gradle memory
+        run: |
+          # expo prebuild regenerates android/gradle.properties with the RN
+          # default of -Xmx2048m, which is too small for the release build:
+          # :app:packageRelease dies with OutOfMemoryError: Java heap space.
+          sed -i '/^org\.gradle\.jvmargs/d' android/gradle.properties
+          if [ -s android/gradle.properties ] && [ -n "$(tail -c1 android/gradle.properties)" ]; then
+            echo >> android/gradle.properties
+          fi
+          printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError\n' >> android/gradle.properties
+          cat android/gradle.properties
+
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
